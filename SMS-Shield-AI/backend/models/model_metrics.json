@@ -1,0 +1,11 @@
+{
+    "selected_model": "Multinomial Naive Bayes",
+    "threshold": 0.6102,
+    "accuracy": 1.0,
+    "spam_precision": 1.0,
+    "spam_recall": 1.0,
+    "spam_f1_score": 1.0,
+    "not_spam_precision": 1.0,
+    "not_spam_recall": 1.0,
+    "not_spam_f1_score": 1.0
+}
