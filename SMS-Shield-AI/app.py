@@ -51,13 +51,17 @@ BASE_DIR = Path(__file__).resolve().parent
 MODELS_DIR = BASE_DIR / "backend" / "models"
 
 
+_NON_ALNUM_RE = re.compile(r"[^a-z0-9\s]")
+_MULTI_SPACE_RE = re.compile(r"\s+")
+
+
 def clean_sms_text(text: str) -> str:
     """Preprocess SMS text identically to the Colab training pipeline."""
     if not isinstance(text, str) or not text.strip():
         return ""
     text = text.lower()
-    text = re.sub(r"[^a-z0-9\s]", " ", text)
-    text = re.sub(r"\s+", " ", text).strip()
+    text = _NON_ALNUM_RE.sub(" ", text)
+    text = _MULTI_SPACE_RE.sub(" ", text).strip()
     return text
 
 
@@ -342,6 +346,13 @@ tab1, tab2, tab3, tab4 = st.tabs(
     ]
 )
 
+@st.cache_data
+def get_top_words(df_clean: pd.DataFrame):
+    spam_words = Counter(" ".join(df_clean[df_clean["label"] == 1]["clean_text"]).split()).most_common(10)
+    ham_words = Counter(" ".join(df_clean[df_clean["label"] == 0]["clean_text"]).split()).most_common(10)
+    return pd.DataFrame(spam_words, columns=["Spam Word", "Count"]), pd.DataFrame(ham_words, columns=["Genuine Word", "Count"])
+
+
 with tab1:
     st.subheader("Dataset Overview & Validation (Synthetic Dataset – Seed 42)")
     st.info(
@@ -377,15 +388,14 @@ with tab1:
 
     with col_b:
         st.write("**Top 10 Frequent Words by Class**")
-        spam_words = Counter(" ".join(df_clean[df_clean["label"] == 1]["clean_text"]).split()).most_common(10)
-        ham_words = Counter(" ".join(df_clean[df_clean["label"] == 0]["clean_text"]).split()).most_common(10)
+        spam_top_df, ham_top_df = get_top_words(df_clean)
         w1, w2 = st.columns(2)
-        w1.dataframe(pd.DataFrame(spam_words, columns=["Spam Word", "Count"]), width="stretch")
-        w2.dataframe(pd.DataFrame(ham_words, columns=["Genuine Word", "Count"]), width="stretch")
+        w1.table(spam_top_df)
+        w2.table(ham_top_df)
 
 with tab2:
     st.subheader(f"Model Comparison (Train: {train_size} | Test: {test_size})")
-    st.dataframe(
+    st.table(
         comparison_df.style.format(
             {
                 "Accuracy": "{:.4f}",
@@ -393,8 +403,7 @@ with tab2:
                 "Recall (Spam)": "{:.4f}",
                 "F1 Score (Spam)": "{:.4f}",
             }
-        ),
-        width="stretch",
+        )
     )
 
     def _format_report(report_dict: dict) -> pd.DataFrame:
@@ -439,10 +448,8 @@ with tab2:
     with cm1:
         st.markdown("#### Multinomial Naive Bayes")
         st.pyplot(_plot_cm(nb_cm, "Confusion Matrix (NB)", "PuBu"))
-        st.dataframe(
-            _format_report(nb_report).style.format({"Precision": "{:.4f}", "Recall": "{:.4f}", "F1-Score": "{:.4f}"}),
-            width="stretch",
-            hide_index=True,
+        st.table(
+            _format_report(nb_report).style.format({"Precision": "{:.4f}", "Recall": "{:.4f}", "F1-Score": "{:.4f}"})
         )
 
     st.info(
@@ -454,10 +461,8 @@ with tab2:
     with cm2:
         st.markdown("#### Logistic Regression")
         st.pyplot(_plot_cm(lr_cm, "Confusion Matrix (LR)", "GnBu"))
-        st.dataframe(
-            _format_report(lr_report).style.format({"Precision": "{:.4f}", "Recall": "{:.4f}", "F1-Score": "{:.4f}"}),
-            width="stretch",
-            hide_index=True,
+        st.table(
+            _format_report(lr_report).style.format({"Precision": "{:.4f}", "Recall": "{:.4f}", "F1-Score": "{:.4f}"})
         )
 
 with tab3:
@@ -492,7 +497,7 @@ with tab4:
                 "Message": msg,
             }
         )
-    st.dataframe(pd.DataFrame(rows), width="stretch")
+    st.table(pd.DataFrame(rows))
 
     st.subheader("Why Spam Patterns Change Over Time (Concept Drift)")
     st.markdown(
